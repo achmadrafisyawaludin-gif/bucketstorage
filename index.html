@@ -1,0 +1,226 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+<meta charset="utf-8">
+<title>Bucket Storage</title>
+<meta name="claude:search" content="Aplikasi simulasi Bucket Storage untuk institusi pendidikan. Administrator membuat dan menghapus bucket, membuat folder, mengunggah file lewat tombol atau drag and drop, serta mencari file berdasarkan nama. Mirip konsol penyimpanan objek seperti Amazon S3 atau Google Cloud Storage.">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<style>
+:root{--bg:#eef1f0;--panel:#fff;--side:#f7f9f8;--text:#1d2b27;--mute:#6b7a75;--line:#d9e0dd;--brand:#0f7b6c;--sel:#dcefea;--danger:#c0392b;--mark:#fff1a8;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){color-scheme:dark;--bg:#111816;--panel:#1a2421;--side:#16201d;--text:#e4ece9;--mute:#8fa19b;--line:#2d3b37;--brand:#2fb8a3;--sel:#213934;--danger:#ff7b6b;--mark:#5c5200}}
+:root[data-theme="dark"]{color-scheme:dark;--bg:#111816;--panel:#1a2421;--side:#16201d;--text:#e4ece9;--mute:#8fa19b;--line:#2d3b37;--brand:#2fb8a3;--sel:#213934;--danger:#ff7b6b;--mark:#5c5200}
+*{box-sizing:border-box}
+html,body{margin:0;height:100%}
+body{background:var(--bg);color:var(--text);font:14px/1.45 "Segoe UI",system-ui,-apple-system,Roboto,sans-serif}
+.app{display:grid;grid-template-columns:240px 1fr;min-height:100%}
+aside{background:var(--side);border-right:1px solid var(--line);padding:16px 12px;display:flex;flex-direction:column;gap:10px}
+aside h1{font-size:16px;margin:0 4px 4px}
+button{font:inherit;cursor:pointer;border:1px solid var(--line);background:var(--panel);color:var(--text);border-radius:8px;padding:6px 12px}
+button:hover{border-color:var(--brand)}
+button:focus-visible,input:focus-visible{outline:2px solid var(--brand);outline-offset:2px}
+button.pri{background:var(--brand);border-color:var(--brand);color:#fff;font-weight:600}
+button.del{color:var(--danger)}
+#blist{display:flex;flex-direction:column;gap:2px;flex:1;overflow:auto}
+.b{display:flex;justify-content:space-between;width:100%;text-align:left;border:0;background:none;padding:8px 10px;border-radius:8px}
+.b.on{background:var(--sel);color:var(--brand);font-weight:600}
+.b span{color:var(--mute);font-size:12px;font-weight:400}
+.tot{color:var(--mute);font-size:12px;padding:0 4px}
+main{padding:18px 20px;min-width:0;display:flex;flex-direction:column;gap:12px}
+.top{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+.top h2{margin:0 auto 0 0;font-size:16px;color:var(--brand);font-weight:600}
+input[type=text]{font:inherit;padding:6px 10px;border:1px solid var(--line);border-radius:8px;background:var(--panel);color:var(--text);min-width:0}
+.crumb{color:var(--mute);font-size:13px}
+.crumb button{border:0;background:none;padding:0 2px;color:var(--brand)}
+.drop{border:1.5px dashed var(--line);border-radius:10px;padding:10px;text-align:center;color:var(--mute);font-size:13px}
+.drop.over{border-color:var(--brand);background:var(--sel);color:var(--brand)}
+.list{background:var(--panel);border:1px solid var(--line);border-radius:10px;overflow-x:auto}
+.row{display:grid;grid-template-columns:minmax(180px,1fr) 90px 110px 200px;gap:8px;align-items:center;padding:9px 14px;border-bottom:1px solid var(--line);min-width:640px}
+.row:last-child{border-bottom:0}
+.row.h{color:var(--mute);font-size:12px}
+.nm{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.nm button{border:0;background:none;padding:0;color:var(--text);font-weight:600}
+.nm small{display:block;color:var(--mute);font-weight:400}
+.act{display:flex;gap:6px;justify-content:flex-end}
+.act button{padding:2px 8px;font-size:12px}
+.empty{padding:36px 14px;text-align:center;color:var(--mute)}
+mark{background:var(--mark);color:inherit;border-radius:3px}
+#ov{position:fixed;inset:0;background:rgba(0,0,0,.45);display:none;align-items:center;justify-content:center;padding:16px;z-index:5}
+#ov.on{display:flex}
+.dlg{background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:18px;width:min(520px,100%);max-height:90vh;overflow:auto;display:flex;flex-direction:column;gap:10px}
+.dlg h3{margin:0;font-size:15px}.dlg p{margin:0;color:var(--mute)}
+.dlg .err{color:var(--danger);min-height:1em;font-size:12px}
+.dlg .btns{display:flex;gap:8px;justify-content:flex-end}
+#toast{position:fixed;left:50%;bottom:calc(18px + env(safe-area-inset-bottom,0px));transform:translateX(-50%);background:var(--text);color:var(--bg);padding:8px 14px;border-radius:8px;opacity:0;pointer-events:none;transition:opacity .2s}
+#toast.on{opacity:1}
+@media (max-width:720px){.app{grid-template-columns:1fr}aside{border-right:0;border-bottom:1px solid var(--line)}#blist{flex-direction:row;overflow-x:auto;flex:none}.b{white-space:nowrap;gap:8px;width:auto}}
+</style>
+</head>
+<body>
+<div class="app">
+  <aside>
+    <h1>Bucket Storage</h1>
+    <button class="pri" id="newB">Buat bucket</button>
+    <div id="blist"></div>
+    <div class="tot" id="tot"></div>
+  </aside>
+  <main id="main"></main>
+</div>
+<div id="ov"><div class="dlg" id="dlg"></div></div>
+<div id="toast"></div>
+<input type="file" id="fi" multiple accept=".pdf,.docx,.xlsx,.jpg,.jpeg" hidden>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.min.js"></script>
+<script>
+var KEY="bucket_storage_v1",S={b:[],cur:null,path:"",q:""},blobs={},uid=1;
+var EXT=["pdf","docx","xlsx","jpg","jpeg"];
+function esc(s){return String(s).replace(/[&<>"]/g,function(c){return{"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]})}
+function fmt(n){return n<1024?n+" B":n<1048576?(n/1024).toFixed(1)+" KB":(n/1048576).toFixed(1)+" MB"}
+function dt(i){return new Date(i).toLocaleDateString("id-ID",{day:"numeric",month:"short",year:"numeric"})}
+function fp(p,n){return p?p+"/"+n:n}
+function seed(){
+  var d={
+    "bucket-akademik":{f:["Data_Mahasiswa","Data_Nilai","Kartu_Rencana_Studi","Transkrip_Nilai"],x:[["Data_Mahasiswa","Data_Mahasiswa_2026.xlsx",184320],["Data_Nilai","Rekap_Nilai_Semester_Ganjil.xlsx",96256],["Kartu_Rencana_Studi","KRS_Semester_5.pdf",212992],["Transkrip_Nilai","Transkrip_Nilai_Mahasiswa.pdf",305152]]},
+    "bucket-dosen":{f:["Data_Dosen","RPS","Materi_Pengajaran"],x:[["Data_Dosen","Daftar_Dosen_Tetap.xlsx",78848],["RPS","RPS_Cloud_Computing.docx",145408],["Materi_Pengajaran","Modul_Pengantar_Cloud.pdf",524288]]},
+    "bucket-materi":{f:["Materi_Semester_5","Modul_Praktikum","Soal_Latihan"],x:[["Materi_Semester_5","Slide_Cloud_Computing.pdf",1048576],["Modul_Praktikum","Modul_Praktikum_Bucket.docx",233472],["Soal_Latihan","Latihan_Soal_UAS.pdf",119808]]},
+    "bucket-administrasi":{f:["Surat_Menyurat","Laporan_Keuangan","SK_Dekan"],x:[["Surat_Menyurat","Surat_Tugas_001.pdf",88064],["Laporan_Keuangan","Anggaran_2026.xlsx",131072],["SK_Dekan","SK_Dekan_2026.pdf",167936]]},
+    "bucket-arsip":{f:["Arsip_2024","Arsip_2025","Arsip_2026"],x:[["Arsip_2024","Ijazah_Alumni_2024.pdf",276480],["Arsip_2025","Data_Wisuda_2025.xlsx",110592],["Arsip_2026","Foto_Kegiatan_Kampus.jpg",642048]]}
+  },now=Date.now();
+  return Object.keys(d).map(function(k){
+    var it=d[k].f.map(function(n){return{id:uid++,t:"d",n:n,p:"",s:0,c:now}});
+    d[k].x.forEach(function(e){it.push({id:uid++,t:"f",n:e[1],p:e[0],s:e[2],c:now,demo:1})});
+    return{name:k,items:it}
+  })
+}
+var NM=["Ahmad Fauzi","Siti Rahma","Budi Santoso","Dewi Lestari","Rizky Pratama","Nadia Putri","Andi Wijaya","Fitri Handayani"];
+function ds(n){
+  var h,r,t=n.replace(/\.[^.]+$/,"").replace(/_/g," ");
+  if(/Data_Mahasiswa|Wisuda/.test(n)){h=["NIM","Nama","Program Studi","Angkatan"];r=NM.map(function(x,i){return["24101170"+(1001+i),x,"Sistem Informasi",2024-(i%3)]})}
+  else if(/Rekap_Nilai|Transkrip/.test(n)){h=["NIM","Mata Kuliah","Nilai","Grade"];r=NM.slice(0,6).map(function(x,i){return["24101170"+(1001+i),["Cloud Computing","Basis Data","Jaringan Komputer"][i%3],[88,79,91,72,84,95][i],["A","B+","A","B","A-","A"][i]]})}
+  else if(/KRS/.test(n)){h=["Kode","Mata Kuliah","SKS"];r=[["SI501","Cloud Computing",3],["SI502","Manajemen Proyek Perangkat Lunak",3],["SI503","Metodologi Riset",3],["SI504","Riset Operasi",3],["SI505","Kecerdasan Buatan",3]]}
+  else if(/Dosen/.test(n)){h=["NIDN","Nama","Jabatan Fungsional"];r=[["0403028301","Dosen A","Lektor"],["0418089102","Dosen B","Asisten Ahli"],["0412038803","Dosen C","Lektor Kepala"],["0425058504","Dosen D","Lektor"]]}
+  else if(/Anggaran/.test(n)){h=["Pos Anggaran","Anggaran (Rp)","Realisasi (Rp)"];r=[["Operasional",150000000,132500000],["Laboratorium",80000000,74200000],["Perpustakaan",45000000,39800000],["Kegiatan Mahasiswa",60000000,55100000]]}
+  else if(/Surat|SK_/.test(n)){h=["Isi dokumen"];r=[["Nomor: 001/FIKOM/XII/2026"],["Perihal: "+t],["Dengan ini ditetapkan kegiatan akademik semester gasal TA 2026/2027."],["Tangerang Selatan, 15 Desember 2026"]]}
+  else{h=["Isi dokumen"];r=[[t],["Dokumen contoh untuk simulasi Bucket Storage."],["Pokok bahasan: pengantar cloud computing, model layanan IaaS, PaaS, SaaS."],["Penyimpanan objek: bucket, folder, unggah, pencarian, hapus."],["Disusun untuk keperluan perkuliahan Cloud Computing semester 5."]]}
+  return{t:t,h:h,r:r}
+}
+function pdf(L){
+  var s=L.map(function(l,i){return"BT /F1 11 Tf 50 "+(790-i*16)+" Td ("+String(l).replace(/[^\x20-\x7e]/g,"").replace(/[\\()]/g,"\\$&")+") Tj ET"}).join("\n");
+  var o=["<</Type/Catalog/Pages 2 0 R>>","<</Type/Pages/Kids[3 0 R]/Count 1>>","<</Type/Page/Parent 2 0 R/MediaBox[0 0 595 842]/Contents 4 0 R/Resources<</Font<</F1 5 0 R>>>>>>","<</Length "+s.length+">>\nstream\n"+s+"\nendstream","<</Type/Font/Subtype/Type1/BaseFont/Helvetica>>"];
+  var out="%PDF-1.4\n",off=[];o.forEach(function(b,i){off.push(out.length);out+=(i+1)+" 0 obj\n"+b+"\nendobj\n"});
+  var x=out.length;out+="xref\n0 6\n0000000000 65535 f \n"+off.map(function(v){return("0000000000"+v).slice(-10)+" 00000 n \n"}).join("")+"trailer\n<</Size 6/Root 1 0 R>>\nstartxref\n"+x+"\n%%EOF";
+  return new Blob([out],{type:"application/pdf"})
+}
+function mk(n,cb){
+  var d=ds(n),e=n.split(".").pop().toLowerCase(),rows=[d.h].concat(d.r),L=[d.t].concat(rows.map(function(r){return r.join(" | ")}));
+  if(e==="xlsx"){var wb=XLSX.utils.book_new();XLSX.utils.book_append_sheet(wb,XLSX.utils.aoa_to_sheet(rows),"Data");cb(new Blob([XLSX.write(wb,{bookType:"xlsx",type:"array"})],{type:"application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"}))}
+  else if(e==="pdf"){cb(pdf(L))}
+  else if(e==="docx"){
+    var X='<?xml version="1.0" encoding="UTF-8" standalone="yes"?>',z=new JSZip();
+    z.file("[Content_Types].xml",X+'<Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/><Override PartName="/word/document.xml" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.document.main+xml"/></Types>');
+    z.file("_rels/.rels",X+'<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument" Target="word/document.xml"/></Relationships>');
+    z.file("word/document.xml",X+'<w:document xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main"><w:body>'+L.map(function(l){return'<w:p><w:r><w:t xml:space="preserve">'+esc(l)+'</w:t></w:r></w:p>'}).join("")+'</w:body></w:document>');
+    z.generateAsync({type:"blob",mimeType:"application/vnd.openxmlformats-officedocument.wordprocessingml.document"}).then(cb)
+  }else{
+    var c=document.createElement("canvas");c.width=800;c.height=500;var g=c.getContext("2d"),gr=g.createLinearGradient(0,0,800,500);gr.addColorStop(0,"#0f7b6c");gr.addColorStop(1,"#7fc8bc");g.fillStyle=gr;g.fillRect(0,0,800,500);g.fillStyle="#fff";g.font="bold 34px sans-serif";g.fillText(d.t,40,230);g.font="20px sans-serif";g.fillText("Universitas Pamulang - Fakultas Ilmu Komputer",40,275);g.fillText("Dokumentasi kegiatan kampus 2026",40,305);
+    c.toBlob(cb,"image/jpeg",0.9)
+  }
+}
+function save(){try{localStorage.setItem(KEY,JSON.stringify({b:S.b,uid:uid}))}catch(e){}}
+function load(){try{var r=JSON.parse(localStorage.getItem(KEY));if(r&&r.b&&r.b.length){S.b=r.b;uid=r.uid;return}}catch(e){}S.b=seed();save()}
+function cb(){return S.b.filter(function(b){return b.name===S.cur})[0]}
+function toast(m){var t=document.getElementById("toast");t.textContent=m;t.className="on";clearTimeout(toast.h);toast.h=setTimeout(function(){t.className=""},2200)}
+function ask(o){
+  var ov=document.getElementById("ov"),dl=document.getElementById("dlg");
+  dl.innerHTML="<h3>"+esc(o.title)+"</h3>"+(o.text?"<p>"+o.text+"</p>":"")+(o.input!=null?'<input type="text" id="dv" value="'+esc(o.input)+'" autocomplete="off">':"")+'<div class="err" id="de"></div><div class="btns"><button id="dc">Batal</button><button id="dk" class="'+(o.danger?"del":"pri")+'">'+esc(o.ok)+"</button></div>";
+  ov.className="on";var iv=document.getElementById("dv");if(iv){iv.focus();iv.setSelectionRange(iv.value.length,iv.value.length)}
+  function close(){ov.className=""}
+  function go(){var e=o.run(iv?iv.value.trim():"");if(e){document.getElementById("de").textContent=e}else close()}
+  document.getElementById("dc").onclick=close;document.getElementById("dk").onclick=go;
+  if(iv)iv.onkeydown=function(e){if(e.key==="Enter")go();if(e.key==="Escape")close()}
+}
+function render(){
+  var bl=document.getElementById("blist");
+  bl.innerHTML=S.b.map(function(b){var n=b.items.filter(function(i){return i.t==="f"}).length;return'<button class="b'+(b.name===S.cur?" on":"")+'" data-b="'+esc(b.name)+'">'+esc(b.name)+"<span>"+n+"</span></button>"}).join("");
+  var used=0;S.b.forEach(function(b){b.items.forEach(function(i){used+=i.s})});
+  document.getElementById("tot").textContent="Total terpakai: "+fmt(used)+" dari "+S.b.length+" bucket";
+  var m=document.getElementById("main"),b=cb();
+  if(!b){m.innerHTML='<div class="empty">Belum ada bucket. Klik Buat bucket untuk memulai.</div>';return}
+  var q=S.q.toLowerCase(),rows;
+  if(q){rows=b.items.filter(function(i){return i.n.toLowerCase().indexOf(q)>-1})}
+  else{rows=b.items.filter(function(i){return i.p===S.path}).sort(function(a,c){return a.t===c.t?a.n.localeCompare(c.n):a.t==="d"?-1:1})}
+  function hl(n){if(!q)return esc(n);var i=n.toLowerCase().indexOf(q);return i<0?esc(n):esc(n.slice(0,i))+"<mark>"+esc(n.slice(i,i+q.length))+"</mark>"+esc(n.slice(i+q.length))}
+  var cr='<button data-p="">'+esc(b.name)+"</button>",acc="";
+  S.path.split("/").filter(Boolean).forEach(function(s){acc=fp(acc,s);cr+=" / <button data-p=\""+esc(acc)+'">'+esc(s)+"</button>"});
+  var html='<div class="top"><h2>'+esc(b.name)+'</h2><input type="text" id="q" placeholder="Cari nama..." value="'+esc(S.q)+'" aria-label="Cari nama"><button id="nf">Folder baru</button><button class="pri" id="up">Unggah file</button><button class="del" id="db">Hapus bucket</button></div>';
+  html+='<div class="crumb">'+cr+"</div>";
+  html+='<div class="drop" id="dz">Seret file ke sini untuk mengunggah ke <b>'+esc(b.name+"/"+(S.path?S.path+"/":""))+"</b></div>";
+  html+='<div class="list">';
+  if(q)html+='<div class="row h" style="grid-template-columns:1fr"><span>'+rows.length+" hasil untuk &ldquo;"+esc(S.q)+"&rdquo;</span></div>";
+  else html+='<div class="row h"><span>Nama</span><span>Ukuran</span><span>Diubah</span><span></span></div>';
+  if(!rows.length)html+='<div class="empty">'+(q?"Tidak ada file atau folder yang cocok.":"Folder ini kosong. Unggah file atau buat folder baru.")+"</div>";
+  rows.forEach(function(i){
+    var nm=i.t==="d"?'<button data-open="'+esc(fp(i.p,i.n))+'">&#128193; '+hl(i.n)+"</button>":"&#128196; "+hl(i.n);
+    if(q)nm+="<small>"+esc(b.name+"/"+(i.p?i.p+"/":""))+"</small>";
+    html+='<div class="row"><div class="nm">'+nm+"</div><span>"+(i.t==="d"?"-":fmt(i.s))+"</span><span>"+dt(i.c)+'</span><div class="act">'+(blobs[i.id]?'<button data-dl="'+i.id+'">Unduh</button>':i.demo&&i.t==="f"?'<button data-view="'+i.id+'">Lihat</button><button data-dl2="'+i.id+'">Unduh</button>':"")+'<button class="del" data-rm="'+i.id+'">Hapus</button></div></div>'
+  });
+  m.innerHTML=html+"</div>";
+  var qi=document.getElementById("q");
+  qi.oninput=function(){S.q=qi.value;var p=qi.selectionStart;render();var n=document.getElementById("q");n.focus();n.setSelectionRange(p,p)};
+  document.getElementById("nf").onclick=newFolder;
+  document.getElementById("up").onclick=function(){document.getElementById("fi").click()};
+  document.getElementById("db").onclick=delBucket;
+  var dz=document.getElementById("dz");
+  dz.ondragover=function(e){e.preventDefault();dz.classList.add("over")};
+  dz.ondragleave=function(){dz.classList.remove("over")};
+  dz.ondrop=function(e){e.preventDefault();dz.classList.remove("over");addFiles(e.dataTransfer.files)}
+}
+function addFiles(fl){
+  var b=cb(),ok=0,bad=[];if(!b)return;
+  Array.prototype.forEach.call(fl,function(f){
+    var e=f.name.split(".").pop().toLowerCase();
+    if(EXT.indexOf(e)<0){bad.push(f.name);return}
+    var id=uid++;blobs[id]=f;b.items.push({id:id,t:"f",n:f.name,p:S.path,s:f.size,c:Date.now()});ok++
+  });
+  save();render();
+  toast(ok?ok+" file diunggah ke "+b.name+"/"+S.path:"Format tidak didukung. Gunakan PDF, DOCX, XLSX, atau JPG.");
+  if(ok&&bad.length)toast(ok+" file diunggah, "+bad.length+" dilewati (format tidak didukung)")
+}
+function newFolder(){
+  ask({title:"Folder baru",text:"Nama folder di "+esc(cb().name+"/"+S.path),input:"",ok:"Buat folder",run:function(v){
+    if(!v)return"Isi nama folder.";if(/[\/\\]/.test(v))return"Nama tidak boleh memuat garis miring.";
+    var b=cb();if(b.items.some(function(i){return i.t==="d"&&i.p===S.path&&i.n.toLowerCase()===v.toLowerCase()}))return"Folder sudah ada.";
+    b.items.push({id:uid++,t:"d",n:v,p:S.path,s:0,c:Date.now()});save();render();toast("Folder dibuat")}})
+}
+function delBucket(){
+  var b=cb();
+  ask({title:"Hapus bucket",text:"Bucket <b>"+esc(b.name)+"</b> dan seluruh isinya akan dihapus.",ok:"Hapus bucket",danger:1,run:function(){
+    S.b=S.b.filter(function(x){return x!==b});S.cur=S.b.length?S.b[0].name:null;S.path="";S.q="";save();render();toast("Bucket dihapus")}})
+}
+document.getElementById("newB").onclick=function(){
+  ask({title:"Buat bucket",text:"Gunakan huruf kecil, angka, dan tanda hubung.",input:"bucket-",ok:"Buat bucket",run:function(v){
+    if(!/^[a-z0-9][a-z0-9-]{2,62}$/.test(v))return"Nama minimal 3 karakter: huruf kecil, angka, tanda hubung.";
+    if(S.b.some(function(b){return b.name===v}))return"Nama bucket sudah dipakai.";
+    S.b.push({name:v,items:[]});S.cur=v;S.path="";S.q="";save();render();toast("Bucket dibuat")}})
+};
+document.getElementById("fi").onchange=function(e){addFiles(e.target.files);e.target.value=""};
+document.addEventListener("click",function(e){
+  var t=e.target.closest("button");if(!t)return;var b=cb();
+  if(t.dataset.b!==undefined){S.cur=t.dataset.b;S.path="";S.q="";render()}
+  else if(t.dataset.p!==undefined){S.path=t.dataset.p;S.q="";render()}
+  else if(t.dataset.open!==undefined){S.path=t.dataset.open;S.q="";render()}
+  else if(t.dataset.dl){var f=blobs[t.dataset.dl],a=document.createElement("a");a.href=URL.createObjectURL(f);a.download=f.name;a.click()}
+  else if(t.dataset.view){var vi=b.items.filter(function(i){return String(i.id)===t.dataset.view})[0],vd=ds(vi.n);ask({title:vi.n,text:'<b>'+esc(vd.t)+'</b><div style="overflow-x:auto;margin-top:8px"><table style="border-collapse:collapse;width:100%;font-size:13px"><tr>'+vd.h.map(function(x){return'<th style="text-align:left;border-bottom:1px solid var(--line);padding:4px 8px">'+esc(x)+'</th>'}).join('')+'</tr>'+vd.r.map(function(r){return'<tr>'+r.map(function(x){return'<td style="padding:4px 8px;border-bottom:1px solid var(--line)">'+esc(x)+'</td>'}).join('')+'</tr>'}).join('')+'</table></div>',ok:'Tutup',run:function(){}})}
+  else if(t.dataset.dl2){var di=b.items.filter(function(i){return String(i.id)===t.dataset.dl2})[0];mk(di.n,function(bl){var a=document.createElement('a');a.href=URL.createObjectURL(bl);a.download=di.n;a.click()})}
+  else if(t.dataset.rm){
+    var it=b.items.filter(function(i){return String(i.id)===t.dataset.rm})[0];
+    ask({title:"Hapus "+(it.t==="d"?"folder":"file"),text:"<b>"+esc(it.n)+"</b> akan dihapus"+(it.t==="d"?" beserta isinya.":"."),ok:"Hapus",danger:1,run:function(){
+      var full=fp(it.p,it.n);
+      b.items=b.items.filter(function(i){return i!==it&&!(it.t==="d"&&(i.p===full||i.p.indexOf(full+"/")===0))});
+      save();render();toast("Dihapus")}})
+  }
+});
+["dragover","drop"].forEach(function(n){window.addEventListener(n,function(e){if(!e.target.closest||!e.target.closest("#dz"))e.preventDefault()})});
+load();S.cur=S.b.length?S.b[0].name:null;render();
+</script>
+</body>
+</html>
